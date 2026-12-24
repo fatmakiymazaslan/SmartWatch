@@ -3,9 +3,9 @@ import CoreBluetooth
 
 struct ContentView: View {
     @StateObject private var bleManager = BluetoothManager()
-    @State private var selectedTab: Int = 0 // 0: GATT Servisleri, 1: Aktivite Günlüğü
+    @State private var selectedTab: Int = 0 // 0: GATT Services, 1: Activity Log
     
-    // Dark Midnight & Cyan Renk Paleti
+    // Dark Midnight & Cyan Color Palette
     private let bgDark = Color(red: 0.06, green: 0.09, blue: 0.16)       // #0F172A
     private let cardBg = Color(red: 0.12, green: 0.16, blue: 0.23)       // #1E293B
     private let accentCyan = Color(red: 0.02, green: 0.71, blue: 0.83)   // #06B6D4
@@ -17,10 +17,10 @@ struct ContentView: View {
             bgDark.ignoresSafeArea()
             
             VStack(spacing: 16) {
-                // ÜST BAŞLIK ÇUBUĞU (HEADER)
+                // HEADER BAR
                 headerBar
                 
-                // ANA GENİŞ EKRAN (SOL: TARAMA, SAĞ: TELEMETRİ & LOG)
+                // MAIN WIDE LAYOUT (LEFT: SCANNER, RIGHT: TELEMETRY & LOGS)
                 HStack(alignment: .top, spacing: 18) {
                     scannerSidebar
                         .frame(width: 300)
@@ -30,7 +30,7 @@ struct ContentView: View {
                 }
                 .frame(maxHeight: .infinity)
                 
-                // ALT BİLGİ ÇUBUĞU (FOOTER)
+                // FOOTER BAR
                 footerBar
             }
             .padding(20)
@@ -58,7 +58,7 @@ struct ContentView: View {
             
             Spacer()
             
-            // Canlı Durum Rozeti
+            // Live Status Badge
             HStack(spacing: 8) {
                 Circle()
                     .fill(bleManager.connectedPeripheral != nil ? accentGreen : accentCyan)
@@ -78,11 +78,11 @@ struct ContentView: View {
         }
     }
     
-    // MARK: - Sol Panel: Cihaz Tarama (Scanner)
+    // MARK: - Left Panel: Device Scanner
     private var scannerSidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Yakındaki Cihazlar", systemImage: "dot.radiowaves.left.and.right")
+                Label("Nearby Devices", systemImage: "dot.radiowaves.left.and.right")
                     .font(.headline)
                     .foregroundColor(.white)
                 Spacer()
@@ -103,7 +103,7 @@ struct ContentView: View {
                         VStack(spacing: 8) {
                             ProgressView()
                                 .tint(accentCyan)
-                            Text("BLE cihazları aranıyor...")
+                            Text("Searching for BLE devices...")
                                 .font(.caption)
                                 .foregroundColor(.gray)
                         }
@@ -115,7 +115,7 @@ struct ContentView: View {
                             
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(peripheral.name ?? "Bilinmeyen BLE Cihazı")
+                                    Text(peripheral.name ?? "Unknown BLE Device")
                                         .font(.subheadline).bold()
                                         .foregroundColor(.white)
                                         .lineLimit(1)
@@ -126,7 +126,7 @@ struct ContentView: View {
                                 Spacer()
                                 
                                 if isConnected {
-                                    Text("Bağlı")
+                                    Text("Connected")
                                         .font(.caption2).bold()
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
@@ -134,7 +134,7 @@ struct ContentView: View {
                                         .foregroundColor(accentGreen)
                                         .cornerRadius(6)
                                 } else {
-                                    Button("Bağlan") {
+                                    Button("Connect") {
                                         bleManager.connect(to: peripheral)
                                     }
                                     .font(.caption).bold()
@@ -157,10 +157,10 @@ struct ContentView: View {
                 }
             }
             
-            // Alt Kontrol Butonları
+            // Bottom Action Buttons
             VStack(spacing: 8) {
                 Button(action: { bleManager.startScanning() }) {
-                    Label("Cihazları Tara", systemImage: "magnifyingglass")
+                    Label("Scan Devices", systemImage: "magnifyingglass")
                         .font(.subheadline).bold()
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -171,7 +171,7 @@ struct ContentView: View {
                 
                 HStack(spacing: 8) {
                     Button(action: { bleManager.refreshRSSI() }) {
-                        Label("Yenile", systemImage: "arrow.clockwise")
+                        Label("Refresh", systemImage: "arrow.clockwise")
                             .font(.caption).bold()
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
@@ -182,7 +182,7 @@ struct ContentView: View {
                     .disabled(bleManager.connectedPeripheral == nil)
                     
                     Button(action: { bleManager.disconnect() }) {
-                        Label("Kes", systemImage: "xmark.circle")
+                        Label("Disconnect", systemImage: "xmark.circle")
                             .font(.caption).bold()
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
@@ -199,46 +199,46 @@ struct ContentView: View {
         .cornerRadius(16)
     }
     
-    // MARK: - Sağ Panel: Telemetri Kartları & GATT / Log
+    // MARK: - Right Panel: Telemetry Cards & GATT / Logs
     private var rightDashboardPanel: some View {
         VStack(spacing: 16) {
-            // 3'lü Telemetri Kartları
+            // 3 Telemetry Metric Cards
             HStack(spacing: 14) {
                 metricCard(
-                    title: "Sinyal Gücü (RSSI)",
+                    title: "Signal Strength (RSSI)",
                     value: bleManager.rssiValue != nil ? "\(bleManager.rssiValue!) dBm" : "-- dBm",
-                    subtitle: bleManager.connectedPeripheral != nil ? "Canlı BLE Sinyali" : "Bağlantı bekleniyor",
+                    subtitle: bleManager.connectedPeripheral != nil ? "Live BLE Signal" : "Waiting for connection",
                     icon: "antenna.radiowaves.left.and.right",
                     color: accentCyan
                 )
                 
                 metricCard(
-                    title: "Pil Seviyesi (0x2A19)",
+                    title: "Battery Level (0x2A19)",
                     value: bleManager.connectedPeripheral != nil ? bleManager.batteryLevel : "--",
-                    subtitle: "Standart GATT Pil Servisi",
+                    subtitle: "Standard GATT Battery Service",
                     icon: "battery.100",
                     color: accentGreen
                 )
                 
                 metricCard(
-                    title: "Nabız (0x2A37)",
+                    title: "Heart Rate (0x2A37)",
                     value: bleManager.connectedPeripheral != nil ? bleManager.heartRate : "--",
-                    subtitle: "Canlı Bildirim (Notify)",
+                    subtitle: "Live Notification (Notify)",
                     icon: "heart.fill",
                     color: accentRose
                 )
             }
             
-            // Cihaz Kimlik Kartı
+            // Device Identity Card
             VStack(alignment: .leading, spacing: 10) {
-                Text("Bağlı Cihaz Bilgileri (Device Info)")
+                Text("Connected Device Info")
                     .font(.subheadline).bold()
                     .foregroundColor(.gray)
                 
                 HStack(spacing: 24) {
-                    infoItem(label: "Cihaz Adı", value: bleManager.connectedPeripheral?.name ?? "Bağlı Cihaz Yok")
-                    infoItem(label: "Üretici", value: bleManager.connectedPeripheral != nil ? bleManager.manufacturerName : "--")
-                    infoItem(label: "Cihaz UUID", value: bleManager.connectedPeripheral?.identifier.uuidString ?? "--")
+                    infoItem(label: "Device Name", value: bleManager.connectedPeripheral?.name ?? "No Device Connected")
+                    infoItem(label: "Manufacturer", value: bleManager.connectedPeripheral != nil ? bleManager.manufacturerName : "--")
+                    infoItem(label: "Device UUID", value: bleManager.connectedPeripheral?.identifier.uuidString ?? "--")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,15 +246,15 @@ struct ContentView: View {
             .background(cardBg)
             .cornerRadius(16)
             
-            // Alt Sekmeli Panel (GATT Servisleri / Aktivite Günlüğü)
+            // Bottom Tabbed Panel (GATT Services / Activity Log)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Picker("", selection: $selectedTab) {
-                        Text("Keşfedilen GATT Servisleri (\(bleManager.discoveredServices.count))").tag(0)
-                        Text("Aktivite Günlüğü (\(bleManager.activityLogs.count))").tag(1)
+                        Text("Discovered GATT Services (\(bleManager.discoveredServices.count))").tag(0)
+                        Text("Activity Log (\(bleManager.activityLogs.count))").tag(1)
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: 440)
                     
                     Spacer()
                 }
@@ -263,7 +263,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if selectedTab == 0 {
                             if bleManager.discoveredServices.isEmpty {
-                                Text(bleManager.connectedPeripheral == nil ? "GATT servislerini incelemek için soldan bir cihaza bağlanın." : "Servisler taranıyor...")
+                                Text(bleManager.connectedPeripheral == nil ? "Connect to a device from the left panel to inspect GATT services." : "Discovering services...")
                                     .font(.caption)
                                     .foregroundColor(.gray)
                                     .padding(.top, 8)
@@ -301,7 +301,7 @@ struct ContentView: View {
         }
     }
     
-    // MARK: - Yardımcı Bileşenler
+    // MARK: - Helper Components
     private func metricCard(title: String, value: String, subtitle: String, icon: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
