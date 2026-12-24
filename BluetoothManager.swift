@@ -7,13 +7,13 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     
     @Published var discoveredPeripherals: [CBPeripheral] = []
     @Published var connectedPeripheral: CBPeripheral?
-    @Published var connectionStatus: String = "Bluetooth bekleniyor..."
+    @Published var connectionStatus: String = "Waiting for Bluetooth..."
     @Published var isScanning: Bool = false
     
-    // Saatten çekilecek bilgiler
-    @Published var batteryLevel: String = "Kısıtlı / --"
+    // Smartwatch telemetry data
+    @Published var batteryLevel: String = "Restricted / --"
     @Published var manufacturerName: String = "Apple Inc."
-    @Published var heartRate: String = "HealthKit Korumalı"
+    @Published var heartRate: String = "HealthKit Protected"
     @Published var rssiValue: Int? = nil
     @Published var discoveredServices: [String] = []
     @Published var activityLogs: [String] = []
@@ -24,7 +24,7 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     
     override init() {
         super.init()
-        addLog("Uygulama başlatıldı. CoreBluetooth hazırlanıyor...")
+        addLog("Application started. Initializing CoreBluetooth...")
         centralManager = CBCentralManager(delegate: self, queue: nil)
     }
     
@@ -39,13 +39,13 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
-            connectionStatus = "Taramaya Hazır"
-            addLog("Bluetooth donanımı aktif (.poweredOn).")
+            connectionStatus = "Ready to Scan"
+            addLog("Bluetooth radio is active (.poweredOn).")
             startScanning()
         } else {
-            connectionStatus = "Bluetooth Kapalı"
+            connectionStatus = "Bluetooth Off"
             isScanning = false
-            addLog("Uyarı: Bluetooth kapalı veya erişilemiyor.")
+            addLog("Warning: Bluetooth is powered off or unavailable.")
         }
     }
     
@@ -53,15 +53,15 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
         guard centralManager.state == .poweredOn else { return }
         discoveredPeripherals.removeAll()
         isScanning = true
-        connectionStatus = "Cihazlar Taranıyor..."
-        addLog("Yakındaki BLE cihazları taranıyor...")
+        connectionStatus = "Scanning Devices..."
+        addLog("Scanning for nearby BLE devices...")
         centralManager.scanForPeripherals(withServices: nil, options: nil)
     }
     
     func stopScanning() {
         centralManager.stopScan()
         isScanning = false
-        addLog("Tarama durduruldu.")
+        addLog("Scanning stopped.")
     }
     
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
@@ -79,34 +79,34 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     
     func connect(to peripheral: CBPeripheral) {
         stopScanning()
-        let deviceName = peripheral.name ?? "Akıllı Saat"
-        connectionStatus = "\(deviceName) bağlanıyor..."
-        addLog("'\(deviceName)' cihazına GATT bağlantısı başlatılıyor...")
+        let deviceName = peripheral.name ?? "SmartWatch"
+        connectionStatus = "Connecting to \(deviceName)..."
+        addLog("Initiating GATT connection to '\(deviceName)'...")
         peripheral.delegate = self
         centralManager.connect(peripheral, options: nil)
     }
     
     func disconnect() {
         if let peripheral = connectedPeripheral {
-            addLog("Bağlantı sonlandırılıyor...")
+            addLog("Terminating connection...")
             centralManager.cancelPeripheralConnection(peripheral)
         }
     }
     
     func refreshRSSI() {
         guard let peripheral = connectedPeripheral else { return }
-        addLog("Sinyal gücü (RSSI) yenileniyor...")
+        addLog("Refreshing signal strength (RSSI)...")
         peripheral.readRSSI()
     }
     
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        let deviceName = peripheral.name ?? "Akıllı Saat"
+        let deviceName = peripheral.name ?? "SmartWatch"
         DispatchQueue.main.async {
             self.connectedPeripheral = peripheral
-            self.connectionStatus = "Bağlandı: \(deviceName)"
+            self.connectionStatus = "Connected: \(deviceName)"
             self.discoveredServices.removeAll()
         }
-        addLog("Bağlantı başarılı: \(deviceName) (\(peripheral.identifier.uuidString.prefix(8))...)")
+        addLog("Connected successfully: \(deviceName) (\(peripheral.identifier.uuidString.prefix(8))...)")
         peripheral.readRSSI()
         peripheral.discoverServices(nil)
     }
@@ -114,18 +114,18 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         DispatchQueue.main.async {
             self.connectedPeripheral = nil
-            self.connectionStatus = "Bağlantı Kesildi"
+            self.connectionStatus = "Disconnected"
             self.rssiValue = nil
             self.discoveredServices.removeAll()
         }
-        addLog("Cihaz bağlantısı kesildi.")
+        addLog("Device disconnected.")
     }
     
     func peripheral(_ peripheral: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
         DispatchQueue.main.async {
             self.rssiValue = RSSI.intValue
         }
-        addLog("Sinyal gücü okundu: \(RSSI) dBm")
+        addLog("Signal strength read: \(RSSI) dBm")
     }
     
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
@@ -135,7 +135,7 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
                 "\(service.uuid.description) — UUID: \(service.uuid.uuidString)"
             }
         }
-        addLog("\(services.count) adet GATT servisi keşfedildi.")
+        addLog("Discovered \(services.count) GATT service(s).")
         for service in services {
             peripheral.discoverCharacteristics(nil, for: service)
         }
@@ -158,17 +158,17 @@ class BluetoothManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
         switch characteristic.uuid {
         case batteryLevelCharUUID:
             let level = data.first ?? 0
-            DispatchQueue.main.async { self.batteryLevel = "%\(level)" }
-            addLog("Pil seviyesi güncellendi: %\(level)")
+            DispatchQueue.main.async { self.batteryLevel = "\(level)%" }
+            addLog("Battery level updated: \(level)%")
         case manufacturerCharUUID:
-            let name = String(data: data, encoding: .utf8) ?? "Bilinmiyor"
+            let name = String(data: data, encoding: .utf8) ?? "Unknown"
             DispatchQueue.main.async { self.manufacturerName = name }
-            addLog("Üretici bilgisi okundu: \(name)")
+            addLog("Manufacturer read: \(name)")
         case heartRateCharUUID:
             let bytes = [UInt8](data)
             if bytes.count >= 2 {
                 DispatchQueue.main.async { self.heartRate = "\(bytes[1]) BPM" }
-                addLog("Canlı nabız verisi: \(bytes[1]) BPM")
+                addLog("Live heart rate: \(bytes[1]) BPM")
             }
         default:
             break
