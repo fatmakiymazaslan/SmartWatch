@@ -1,46 +1,89 @@
-## SmartWatchBLE - Bluetooth Communication with Smartwatches
+# SmartWatchBLE
 
-An iOS/macOS application built with **SwiftUI** and **CoreBluetooth** that discovers nearby Bluetooth Low Energy (BLE) smartwatches, establishes a GATT connection, and retrieves device information in real time.
+> **Course Assignment:** Bluetooth Communication with Smartwatches  
+> **Author:** Fatma Kıymazaslan (`230029002`) — Computer Engineering, Alanya University  
+> **Platform:** iOS / macOS (SwiftUI, CoreBluetooth, Combine)
 
-## 1. Application Architecture & Plan
+---
 
-The application follows the standard **Bluetooth Low Energy (BLE)** client-server architecture:
+## About the Project
 
-* **Central (Client):** The `SmartWatchBLE` app, which scans for peripherals, initiates connections, and reads data.
-* **Peripheral (Server):** The smartwatch (tested with Apple Watch), which advertises its presence and exposes GATT services.
+**SmartWatchBLE** is a native SwiftUI application built on Apple's `CoreBluetooth` framework. It scans for nearby Bluetooth Low Energy (BLE) wearables, manages GATT connections, and retrieves live telemetry and service metadata from a connected smartwatch.
 
-### Connection Lifecycle
-1. **State Verification:** `CBCentralManager` verifies that Bluetooth hardware is powered on (`poweredOn`).
-2. **Scanning:** Scans for nearby BLE peripherals and filters devices by advertised name or strong RSSI signal (`> -65 dBm`).
-3. **Connecting:** Establishes a GATT connection when the user selects a smartwatch from the list.
-4. **Service & Characteristic Discovery:** Discovers available GATT services (`discoverServices(nil)`) and their readable/notifiable characteristics.
-5. **Data Retrieval & Management:** Reads live signal strength (RSSI), device metadata, and active services, while handling disconnections gracefully.
+Unlike cross-platform wrappers, this project communicates directly with the host Bluetooth radio via `CBCentralManager` and `CBPeripheral`, using reactive `Combine` bindings (`@Published`) to keep the interface responsive during scanning and data transfer.
 
-## 2. Features
+---
 
-* **BLE Device Scanner:** Lists nearby Bluetooth peripherals with a manual rescan option.
-* **Connection Management:** Connect, monitor live connection status, and disconnect cleanly.
-* **Smartwatch Data Retrieval:**
-  * Device Name & Unique Identifier (UUID)
-  * Real-time Signal Strength (RSSI in dBm) with manual refresh
-  * Discovered GATT Services list
-  * Support for standard Battery (`180F`), Device Info (`180A`), and Heart Rate (`180D`) characteristics
+## System Design & Connection Flow
 
-## 3. Testing & Observations
+The app follows a **Central–Peripheral** BLE architecture where `SmartWatchBLE` operates as the **Central** and the smartwatch acts as the **Peripheral**.
 
-* **Test Environment:** Built in Xcode and tested on macOS (Designed for iPad) using Apple's `CoreBluetooth` framework.
-* **Device Tested:** Apple Watch.
-* **Results:** The application successfully discovered the Apple Watch, established a stable BLE connection, retrieved its UUID, live RSSI signal strength, and listed its exposed GATT services.
-* **Note on Apple Watch Privacy:** Due to Apple's OS-level security policies, standard BLE Battery and Heart Rate characteristics are restricted on Apple Watch and require HealthKit. The app gracefully handles this by displaying the restriction status while retrieving all accessible BLE metadata and GATT services.
+```text
+[App Launch]
+     │
+     ▼
+[Verify Bluetooth Radio (.poweredOn)]
+     │
+     ▼
+[BLE Scan & Signal Filtering (Name or RSSI > -65 dBm)]
+     │
+     ▼
+[User Selects Watch ──► GATT Connect]
+     │
+     ▼
+[Read Live RSSI + Discover All GATT Services & Characteristics]
+     │
+     ▼
+[Render Telemetry Dashboard & Handle Clean Disconnect]
+```
 
-## 4. Setup & Running the Project
+### Core Components
+* **`BluetoothManager.swift`** — Implements `CBCentralManagerDelegate` and `CBPeripheralDelegate`. Handles radio state checks, peripheral discovery, connection/disconnection callbacks, RSSI polling, and binary characteristic decoding.
+* **`ContentView.swift`** — Reactive SwiftUI interface observing `BluetoothManager` via `@StateObject`. Switches automatically between the scanner view and the connected smartwatch dashboard.
+* **`SmartWatchBLEApp.swift`** — Application entry point and window configuration.
+* **`Info.plist`** — Declares `NSBluetoothAlwaysUsageDescription` for system Bluetooth permissions.
 
-1. Clone this repository and open `SmartWatchBLE.xcodeproj` in **Xcode**.
-2. Ensure `NSBluetoothAlwaysUsageDescription` is set in `Info.plist`.
-3. Select your development team under **Signing & Capabilities**.
-4. Run the app on a physical iOS device or **My Mac (Designed for iPad)** (Bluetooth is not supported on the iOS Simulator).
+---
 
-## 5. Project Structure
+## Core Capabilities
 
-* `BluetoothManager.swift` — Handles `CBCentralManagerDelegate` and `CBPeripheralDelegate` logic (scanning, connecting, GATT discovery, and data parsing).
-* `ContentView.swift` — SwiftUI interface displaying the device scanner and connected smartwatch dashboard.
+* **Smart Peripheral Discovery:** Detects nearby BLE devices, including wearables that broadcast without a local name (e.g., Apple Watch) by filtering strong proximity signals (`RSSI > -65 dBm`).
+* **GATT Connection Management:** Establishes connections on demand, displays live status updates, and resets state cleanly on disconnect.
+* **Smartwatch Information Retrieval:**
+  * **Device Identity:** Peripheral name and unique hardware identifier (`UUID`).
+  * **Live Signal Strength:** Real-time `RSSI` measurement in `dBm` with on-demand refresh.
+  * **GATT Service Inspector:** Dynamically lists all services exposed by the connected watch.
+  * **Standard BLE Characteristics:** Built-in parsers for Battery Level (`2A19`), Manufacturer Name (`2A29`), and Heart Rate Measurement (`2A37`).
+
+---
+
+## Getting Started
+
+### Requirements
+* macOS with **Xcode 15 or later**
+* A physical **iPhone** or **Apple Silicon Mac** (*My Mac — Designed for iPad*) with Bluetooth enabled *(iOS Simulator does not support Bluetooth hardware)*
+
+### Build & Run
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/](https://github.com/)<your-username>/SmartWatchBLE.git
+   cd SmartWatchBLE
+   ```
+2. Open `SmartWatchBLE.xcodeproj` in Xcode.
+3. Under **Targets → SmartWatchBLE → Signing & Capabilities**, select your Apple Developer **Team**.
+4. Confirm `Privacy - Bluetooth Always Usage Description` is set in **Targets → Info**.
+5. Choose your physical device or **My Mac (Designed for iPad)** and press **`Cmd + R`** to run.
+
+---
+
+## Verification & Apple Watch Notes
+
+The application was tested against a physical **Apple Watch**.
+
+* **Discovery & Connection:** Successfully located the Apple Watch via BLE scanning and established a stable GATT session.
+* **Data Retrieval:** Retrieved the device UUID, live RSSI (`dBm`), and the full list of exposed GATT services without errors.
+* **Privacy & OS Restrictions:** Apple restricts standard BLE Battery (`180F`) and Heart Rate (`180D`) characteristics on Apple Watch in favor of HealthKit. The app detects and displays these restrictions cleanly instead of failing, while continuing to read all publicly exposed BLE data.
+* **Disconnection:** Verified that tapping **Disconnect** terminates the GATT link and returns to the scanner view cleanly.
+
+---
+
